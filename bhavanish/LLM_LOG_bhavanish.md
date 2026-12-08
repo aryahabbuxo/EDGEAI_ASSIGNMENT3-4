@@ -1,0 +1,7 @@
+# Bhavanish's entries for LLM_LOG.md (copy into the team's shared LLM_LOG.md)
+
+| date | tool | what I asked | what it said / gave | where it was wrong or I had to check |
+|---|---|---|---|---|
+| 7 Dec 2026 | Claude | Read the A3/A4 repo and the project brief; help me plan my part (board check, Task 6, Task 7, Q6 to Q8, video) | A runbook, a script that builds the Task 6/7 tables and placement plot from `results_*.json` (recomputes the laptop answers from the `.npz` files with NumPy only), draft Task 7 predictions, a draft of Q6 to Q8 with blanks for our numbers, a video plan | Said the S3 data cache is "32 or 64 KB depending on configuration" and did not know which the Arduino core uses: I must check (TODO). Its predictions (cold slower in flash/PSRAM, not SRAM; PSRAM faster than flash cold) are to be checked against our runs. Pointed out that `model_qat2.npz` is missing and that re-running the notebook could change the models. |
+| 7 Dec 2026 | Claude | Gave it our team plan PDF; asked it to match my files to the plan | Added my dates, my review checklist for Kanishk, a sketch note template, one continuous run in the video, and how to find the data cache size in the Arduino core's sdkconfig | Its first video plan suggested speeding up the middle of a run; our plan wants one continuous run. It could not find the Arduino core's cache size online and told me to read it from my installed sdkconfig. |
+| | | | | |
