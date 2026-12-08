@@ -111,7 +111,44 @@ TODO
 ---
 
 ## 5. The four TODO functions, explained in our own words
-Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3). TODO(Anushka): TODO 4 `fake_quant`. Each member must be able to explain one function aloud without notes.
+Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3). Each member must be able to explain one function aloud without notes.
+
+### TODO 4: `fake_quant(x, maxabs, bits)` (Anushka)
+**What it is for:** in QAT the model keeps training, but we want it to "feel" the rounding the board will do. `fake_quant` rounds a number onto the small grid of allowed values, but gives it back as a normal decimal number so training can continue.
+
+```python
+qmax = 2 ** (bits - 1) - 1
+```
+How many steps we have on each side of zero. 8 bits gives 127 steps, 2 bits gives only 1 (so the values are just -1, 0, +1).
+
+```python
+scale = maxabs / qmax if maxabs > 0 else 1.0
+```
+How big one step is. We pick it so the biggest number fits exactly on the last step. If all numbers are zero, we use 1.0 so we never divide by zero.
+
+```python
+q = torch.clamp(torch.floor(x / scale + 0.5), -qmax, qmax) * scale
+```
+Snap each number to its nearest step:
+1. `x / scale`: count how many steps the number is.
+2. `floor(... + 0.5)`: round to the nearest whole step (halves go up, the same as the board).
+3. `clamp(...)`: make sure it stays between -qmax and +qmax.
+4. `* scale`: turn the steps back into a normal number.
+
+Example at 2 bits with `maxabs = 1`: 0.7 becomes 1, 0.3 becomes 0, -0.8 becomes -1.
+
+```python
+return x + (q - x).detach()
+```
+A trick that does two jobs:
+- **When the model makes a prediction:** `x + q - x` is just `q`, so it uses the rounded number.
+- **When the model learns:** `detach()` tells PyTorch to treat `(q - x)` as a fixed number, so the learning signal goes straight to `x` as if no rounding happened.
+
+This is called the **straight-through estimator**. We need it because rounding is like a staircase: flat almost everywhere, so on its own it gives no learning signal and the weights would never change.
+
+It is used inside the model during QAT, on the weights (at `bits`) and on the values passed between layers (always 8 bits).
+
+**Check:** `team5_test_fake_quant.py` passes 18/18. It shows `fake_quant` rounds exactly like `quantise_tensor` at 8, 6, 4, 3 and 2 bits, and that the learning signal passes through unchanged.
 
 ## 6. What broke and how we fixed it
 See `WHAT_BROKE.md` (one row per problem, with the error text).
