@@ -15,7 +15,8 @@
  Three different windows of each gesture: size, timing and orientation are random, so a gesture is a family of shapes, not one curve.
 
 ### Figure 2: PTQ vs QAT (Anushka)
-TODO(Anushka): insert `figures/ptq_vs_qat.png` and a one-line finding caption.
+![PTQ vs QAT](figures/ptq_vs_qat.png)
+ Rounding after training (PTQ) works fine down to 4 bits but fails at 2 bits (38.3%); training with rounding (QAT) brings 2 bits back up to 77.5%.
 
 ### Figure 3: Placement (Bhavanish)
 TODO(Bhavanish): insert `figures/placement.png` and a one-line finding caption.
@@ -93,8 +94,26 @@ Idle (20/20), circle (20/20) and tilt (20/20) are perfect, and wave is 19/20 (on
 ### Q2, Q3 (Arya)
 Source: `team5_report_answers_arya.md`.
 
-### Q4, Q5 (Anushka; Arya has drafted Q4)
-TODO
+### Q4, Q5 (Anushka)
+**Q4. Where did PTQ break, and why?**
+
+PTQ kept 90% accuracy at 8, 6 and 4 bits. At 3 bits it dropped a little, to 85%. At 2 bits it fell to 38.3% (46 of 120).
+
+With 2 bits, a weight can only be -1, 0 or +1 (times a step size). The step size is set by the biggest weight in the layer, so any weight smaller than about half of the biggest one becomes 0. That turned 99% of the weights in layer 0 into 0, and 91% and 84% in layers 1 and 2.
+
+We also tried making one layer 2-bit at a time and keeping the others at 8 bits. Only layer 0: 91 of 120 right. Only layer 1: 98. Only layer 2: 84. All three: 46. So no single layer causes the drop; the damage adds up across all three. The model also never learned to deal with this, because the rounding was done after training.
+
+**Q5. Why does QAT recover most of it? What does `x + (q - x).detach()` do?**
+
+In QAT the model trains a bit more (15 epochs) with the rounding already switched on. It sees the rounded weights it will really have, so it adjusts to them. At 2 bits this raised accuracy from 38.3% to 77.5% (93 of 120). It is still lower than the float model, and each weight can still only be -1, 0 or +1.
+
+`x` is the original number and `q` is the rounded one.
+- When the model makes a prediction, `x + q - x` is just `q`, so it uses the rounded number.
+- When the model learns, `detach()` treats `(q - x)` as a fixed number, so the learning signal goes straight to `x` as if there were no rounding.
+
+This is called the straight-through estimator. We need it because rounding is like a staircase: flat almost everywhere, so on its own it gives no learning signal.
+
+At 8, 6 and 4 bits, QAT scored 92.5%, a bit above the float model's 90%. This is not because rounding helps: when we trained the float model for the same 15 extra epochs without rounding, it also got 92.5%. So at 2 bits the fair comparison is 77.5% against about 92.5%.
 
 ### Q6 (Bhavanish)
 TODO
@@ -106,7 +125,15 @@ TODO
 TODO(Kanishk): after the board results. Skeleton answers are in `kanishk/kanishk_task8_notes.md`.
 
 ### Q12, Q13 (Anushka)
-TODO
+**Q12. Why is a 2-bit model no smaller as built, and how would we pack it?**
+
+Right now each weight gets a full byte, even though a 2-bit weight only needs 2 bits. So ptq2 takes 41,048 bytes on the board, the same as ptq8 (`model_bytes` in INFO). qat2 is stored the same way. That is 40,640 bytes of weights plus 408 bytes of int32 biases.
+
+Since one byte has 8 bits, we could fit four 2-bit weights in each byte. Then the weights would take 40,640 / 4 = 10,160 bytes, about 10,568 with the biases: roughly a quarter of the size.
+
+However, before using each weight, the board would have to pull its 2 bits out of the byte (a shift and a mask) and turn them back into -1, 0 or +1. That is extra work every time. We did not build or time a packed version, so we don't know how much slower it would be.
+
+**Q13.** TODO: needs the qat2 board results.
 
 ---
 
