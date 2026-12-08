@@ -15,7 +15,8 @@
  Three different windows of each gesture: size, timing and orientation are random, so a gesture is a family of shapes, not one curve.
 
 ### Figure 2: PTQ vs QAT (Anushka)
-TODO(Anushka): insert `figures/ptq_vs_qat.png` and a one-line finding caption.
+![PTQ vs QAT](figures/ptq_vs_qat.png)
+ Rounding after training (PTQ) works fine down to 4 bits but fails at 2 bits (38.3%); training with rounding (QAT) brings 2 bits back up to 77.5%.
 
 ### Figure 3: Placement (Bhavanish)
 TODO(Bhavanish): insert `figures/placement.png` and a one-line finding caption.
@@ -93,8 +94,26 @@ Idle (20/20), circle (20/20) and tilt (20/20) are perfect, and wave is 19/20 (on
 ### Q2, Q3 (Arya)
 Source: `team5_report_answers_arya.md`.
 
-### Q4, Q5 (Anushka; Arya has drafted Q4)
-TODO
+### Q4, Q5 (Anushka)
+**Q4. Where did PTQ break, and why?**
+
+PTQ kept 90% accuracy at 8, 6 and 4 bits. At 3 bits it dropped a little, to 85%. At 2 bits it fell to 38.3% (46 of 120).
+
+With 2 bits, a weight can only be -1, 0 or +1 (times a step size). The step size is set by the biggest weight in the layer, so any weight smaller than about half of the biggest one becomes 0. That turned 99% of the weights in layer 0 into 0, and 91% and 84% in layers 1 and 2.
+
+We also tried making one layer 2-bit at a time and keeping the others at 8 bits. Only layer 0: 91 of 120 right. Only layer 1: 98. Only layer 2: 84. All three: 46. So no single layer causes the drop; the damage adds up across all three. The model also never learned to deal with this, because the rounding was done after training.
+
+**Q5. Why does QAT recover most of it? What does `x + (q - x).detach()` do?**
+
+In QAT the model trains a bit more (15 epochs) with the rounding already switched on. It sees the rounded weights it will really have, so it adjusts to them. At 2 bits this raised accuracy from 38.3% to 77.5% (93 of 120). It is still lower than the float model, and each weight can still only be -1, 0 or +1.
+
+`x` is the original number and `q` is the rounded one.
+- When the model makes a prediction, `x + q - x` is just `q`, so it uses the rounded number.
+- When the model learns, `detach()` treats `(q - x)` as a fixed number, so the learning signal goes straight to `x` as if there were no rounding.
+
+This is called the straight-through estimator. We need it because rounding is like a staircase: flat almost everywhere, so on its own it gives no learning signal.
+
+At 8, 6 and 4 bits, QAT scored 92.5%, a bit above the float model's 90%. This is not because rounding helps: when we trained the float model for the same 15 extra epochs without rounding, it also got 92.5%. So at 2 bits the fair comparison is 77.5% against about 92.5%.
 
 ### Q6 (Bhavanish)
 TODO
@@ -106,12 +125,57 @@ TODO
 TODO(Kanishk): after the board results. Skeleton answers are in `kanishk/kanishk_task8_notes.md`.
 
 ### Q12, Q13 (Anushka)
-TODO
+**Q12. Why is a 2-bit model no smaller as built, and how would we pack it?**
+
+Right now each weight gets a full byte, even though a 2-bit weight only needs 2 bits. So ptq2 takes 41,048 bytes on the board, the same as ptq8 (`model_bytes` in INFO). qat2 is stored the same way. That is 40,640 bytes of weights plus 408 bytes of int32 biases.
+
+Since one byte has 8 bits, we could fit four 2-bit weights in each byte. Then the weights would take 40,640 / 4 = 10,160 bytes, about 10,568 with the biases: roughly a quarter of the size.
+
+However, before using each weight, the board would have to pull its 2 bits out of the byte (a shift and a mask) and turn them back into -1, 0 or +1. That is extra work every time. We did not build or time a packed version, so we don't know how much slower it would be.
+
+**Q13.** TODO: needs the qat2 board results.
 
 ---
 
 ## 5. The four TODO functions, explained in our own words
-Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3). TODO(Anushka): TODO 4 `fake_quant`. Each member must be able to explain one function aloud without notes.
+Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3). Each member must be able to explain one function aloud without notes.
+
+### TODO 4: `fake_quant(x, maxabs, bits)` (Anushka)
+**What it is for:** in QAT the model keeps training, but we want it to "feel" the rounding the board will do. `fake_quant` rounds a number onto the small grid of allowed values, but gives it back as a normal decimal number so training can continue.
+
+```python
+qmax = 2 ** (bits - 1) - 1
+```
+How many steps we have on each side of zero. 8 bits gives 127 steps, 2 bits gives only 1 (so the values are just -1, 0, +1).
+
+```python
+scale = maxabs / qmax if maxabs > 0 else 1.0
+```
+How big one step is. We pick it so the biggest number fits exactly on the last step. If all numbers are zero, we use 1.0 so we never divide by zero.
+
+```python
+q = torch.clamp(torch.floor(x / scale + 0.5), -qmax, qmax) * scale
+```
+Snap each number to its nearest step:
+1. `x / scale`: count how many steps the number is.
+2. `floor(... + 0.5)`: round to the nearest whole step (halves go up, the same as the board).
+3. `clamp(...)`: make sure it stays between -qmax and +qmax.
+4. `* scale`: turn the steps back into a normal number.
+
+Example at 2 bits with `maxabs = 1`: 0.7 becomes 1, 0.3 becomes 0, -0.8 becomes -1.
+
+```python
+return x + (q - x).detach()
+```
+A trick that does two jobs:
+- **When the model makes a prediction:** `x + q - x` is just `q`, so it uses the rounded number.
+- **When the model learns:** `detach()` tells PyTorch to treat `(q - x)` as a fixed number, so the learning signal goes straight to `x` as if no rounding happened.
+
+This is called the **straight-through estimator**. We need it because rounding is like a staircase: flat almost everywhere, so on its own it gives no learning signal and the weights would never change.
+
+It is used inside the model during QAT, on the weights (at `bits`) and on the values passed between layers (always 8 bits).
+
+**Check:** `team5_test_fake_quant.py` passes 18/18. It shows `fake_quant` rounds exactly like `quantise_tensor` at 8, 6, 4, 3 and 2 bits, and that the learning signal passes through unchanged.
 
 ## 6. What broke and how we fixed it
 See `WHAT_BROKE.md` (one row per problem, with the error text).
