@@ -64,7 +64,7 @@ The large-magnitude weights survived quantisation. The weights that became zero 
 
 P9. Why did 2 bits collapse? Use the 99% number in your answer.
 
-AAt 2 bits, 99% of layer-0 weights became zero. But making only layer 0 2-bit still gives about 90/120; the collapse to 0.383 happens because all three layers lose most of their weights at once, and the errors add up. However, 0.383 is still above chance (0.17) because the 1% of surviving weights in layer 0 and the less-damaged later layers (91% and 84% zeros) still carry a little signal.
+At 2 bits, 99% of layer-0 weights became zero. But making only layer 0 2-bit still gives about 90/120; the collapse to 0.383 happens because all three layers lose most of their weights at once, and the errors add up. However, 0.383 is still above chance (0.17) because the 1% of surviving weights in layer 0 and the less-damaged later layers (91% and 84% zeros) still carry a little signal.
 
 P10. Why is 3 bits only slightly worse than 4, even though 70% of the weights became zero?
 
