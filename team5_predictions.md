@@ -68,11 +68,11 @@ At 2 bits, 99% of layer-0 weights became zero, meaning almost all the weights lo
 
 P10. Why is 3 bits only slightly worse than 4, even though 70% of the weights became zero?
 
-Although 70% of the weights became zero, the remaining large-magnitude weights preserved much of the useful information. Although 70% of the weights became zero, these were mostly small weights. Setting only those weights to zero gives 104/120, so most of the drop to 0.850 is explained by the lost weights, and the larger surviving weights still carry most of the useful information. This explains why accuracy only decreased slightly to 0.850.
+ Although 70% of the weights became zero, these were mostly small weights. Setting only those weights to zero gives 104/120, so most of the drop to 0.850 is explained by the lost weights, and the larger surviving weights still carry most of the useful information. This explains why accuracy only decreased slightly to 0.850.
 
 P11. One thing you learned that you didn't know before running it.
 
-I learned that the magnitude of a weight matters more than the total number of surviving weights. I learned that the size of a weight matters more than how many weights survive. Many small weights can be set to zero without changing the predicted gesture: 108/120 at 4 bits even with 35% of layer-0 weights removed.
+ I learned that the size of a weight matters more than how many weights survive. Many small weights can be set to zero without changing the predicted gesture: 108/120 at 4 bits even with 35% of layer-0 weights removed.
 
 Part C: Prediction for the next experiment (before QAT)
 
