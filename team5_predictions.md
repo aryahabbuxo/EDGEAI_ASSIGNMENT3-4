@@ -60,7 +60,7 @@ My guesses for 8-bit, 6-bit and 2-bit quantisation were approximately correct. M
 
 P8. Something that surprised you: why did 4 bits not drop at all, even though 35% of layer-0 weights became zero?
 
-The large-magnitude weights survived quantisation. They removing them doesn't change the answers (108/120 at 4 bits, 104/120 at 3 bits when only those weights are zeroed), so losing smaller weights barely changes which gesture wins. Therefore, the model maintained its original accuracy.
+The large-magnitude weights survived quantisation. The weights that became zero at 4 bits were the small ones, and removing them doesn't change the answers: with only those weights set to zero and the rest kept as floats, the model still gets 108/120. So the model kept its original accuracy. 
 
 P9. Why did 2 bits collapse? Use the 99% number in your answer.
 
@@ -68,11 +68,11 @@ At 2 bits, 99% of layer-0 weights became zero, meaning almost all the weights lo
 
 P10. Why is 3 bits only slightly worse than 4, even though 70% of the weights became zero?
 
-Although 70% of the weights became zero, the remaining large-magnitude weights preserved much of the useful information. Since these weights removing them doesn't change the answers (108/120 at 4 bits, 104/120 at 3 bits when only those weights are zeroed), losing smaller weights barely changes which gesture wins. This explains why accuracy only decreased slightly to 0.850.
+Although 70% of the weights became zero, the remaining large-magnitude weights preserved much of the useful information. Although 70% of the weights became zero, these were mostly small weights. Setting only those weights to zero gives 104/120, so most of the drop to 0.850 is explained by the lost weights, and the larger surviving weights still carry most of the useful information. This explains why accuracy only decreased slightly to 0.850.
 
 P11. One thing you learned that you didn't know before running it.
 
-I learned that the magnitude of a weight matters more than the total number of surviving weights. Large-magnitude weights removing them doesn't change the answers (108/120 at 4 bits, 104/120 at 3 bits when only those weights are zeroed), so many small weights can become zero without changing the predicted gesture.
+I learned that the magnitude of a weight matters more than the total number of surviving weights. I learned that the size of a weight matters more than how many weights survive. Many small weights can be set to zero without changing the predicted gesture: 108/120 at 4 bits even with 35% of layer-0 weights removed.
 
 Part C: Prediction for the next experiment (before QAT)
 
@@ -89,4 +89,4 @@ I do not think QAT will reach 0.900 at 2 bits because only three signed values a
 |---|---|---|
 | 2-bit QAT | 0.550 | 0.775 (93/120) |
 
-I underestimated QAT. Retraining with the rounding inside the forward pass let the model move its useful weights to values that survive at ±1 × scale, so far fewer important weights were lost than I expected. It still did not reach 0.900 because three levels per weight is very coarse.
+I underestimated QAT. Retraining with the rounding inside the forward pass let the model move its useful weights to values that survive at ±1 × scale, so far fewer important weights were lost than I expected. It still did not reach 0.900 because three levels per weight is very coarse. 
