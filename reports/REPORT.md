@@ -1,7 +1,6 @@
 # Assignments 3 & 4: The Doorbell That Reads Your Hand
 **Team 5 "Edgy":** Kanishk Pundir, Anushka Phookan, Kasireddy Venkata Bhavanish Reddy, Arya Habbu
 
-> **How to use this file.** It is the master skeleton for the PDF. Each section says who owns it. Owners: paste your text under your heading, keep the heading. Kanishk assembles the PDF at the end (target Sat 12 Dec). Use the **notebook's** question numbers (Q1 to Q13), not the numbering inside other files. Every figure needs a caption that states the **finding**, not just the title. Every number comes from the notebook or a `results_*.json`, not typed by hand.
 
 ---
 
@@ -44,7 +43,7 @@ In ptq2, 11 waves are called circle, 6 wave windows are called tilt, and 18 of t
 
 ---
 
-## 2. Tables from tasks 6 to 9 (build from `results_*.json`, never by hand)
+## 2. Tables from tasks 6 to 9 (built from `results_*.json`)
 
 ### Task 6: board vs our Python (Bhavanish)
 | model | laptop acc | kernel | board acc | same answer as laptop | largest score difference |
@@ -528,52 +527,6 @@ We compared the integer forward-pass results against the original float model in
 
 Also, 28 unit tests (team5_test_quantiser.py) check ranges, bias units, overflow and determinism. All 28 tests pass.
 
-Part B: Understanding the experimental results
-
-Experimental results:
-
-Bits	Accuracy	Zero weights in layer 0
-
-8	0.900	2%
-
-6	0.900	8%
-
-4	0.900	35%
-
-3	0.850	70%
-
-2	0.383	99%
-
-
-**(7) Which of your guesses were right, and which were wrong?**
-My guesses for 8-bit, 6-bit and 2-bit quantisation were approximately correct. My 4-bit guess was wrong because accuracy stayed at 0.900 instead of dropping to 0.850. My 3-bit guess was also too pessimistic because accuracy was 0.850.
-
-
-**(8) Something that surprised you: why did 4 bits not drop at all, even though 35% of layer-0 weights became zero?**
-The large-magnitude weights survived quantisation. They dominate the sum in each neuron, so losing smaller weights barely changes which gesture wins. Therefore, the model maintained its original accuracy.
-
-
-**(9) Why did 2 bits collapse? Use the 99% number in your answer.**
-At 2 bits, 99% of layer-0 weights became zero, meaning almost all the weights lost their contribution. The model lost too much information, causing accuracy to collapse to 0.383. However, 0.383 is still above chance (0.17) because the 1% of surviving weights in layer 0 and the less-damaged later layers (91% and 84% zeros) still carry a little signal.
-
-
-**(10) Why is 3 bits only slightly worse than 4, even though 70% of the weights became zero?**
-Although 70% of the weights became zero, the remaining large-magnitude weights preserved much of the useful information. Since these weights dominate the sum in each neuron, losing smaller weights barely changes which gesture wins. This explains why accuracy only decreased slightly to 0.850.
-
-
-**(11) One thing you learned that you didn't know before running it.**
-I learned that the magnitude of a weight matters more than the total number of surviving weights. Large-magnitude weights dominate the sum in each neuron, so many small weights can become zero without changing the predicted gesture.
-
-Part C: Prediction for the next experiment (QAT)
-
-
-**(12) At 2 bits, will QAT score higher than 0.383? Give a number and a reason.**
-My prediction is 0.550. QAT should improve accuracy because the model learns to adjust its weights while accounting for quantisation errors during training.
-
-
-**(13) Will QAT reach the float model's 0.900 at 2 bits? Why or why not?**
-I do not think QAT will reach 0.900 at 2 bits because only three signed values are available for each weight. Although retraining can compensate for some quantisation errors, the extremely limited precision still causes significant information loss.
-
 During development, we tested and debugged the quantiser to ensure that the integer calculations were correct and consistent. We used 28 unit tests covering value ranges, bias units, overflow and determinism. All 28 tests passed.
 
 
@@ -618,12 +571,23 @@ It is used inside the model during QAT, on the weights (at `bits`) and on the va
 **Check:** `team5_test_fake_quant.py` passes 18/18. It shows `fake_quant` rounds exactly like `quantise_tensor` at 8, 6, 4, 3 and 2 bits, and that the learning signal passes through unchanged.
 
 ## 6. What broke and how we fixed it
-See `WHAT_BROKE.md` (one row per problem, with the error text).
+One row per problem, with the exact error text (also in `reports/WHAT_BROKE.md`).
+
+| date | who | what I did | error text | cause | fix |
+|---|---|---|---|---|---|
+| 3 Dec | Kanishk | reviewed (`doorbell_gesture.ipynb`)  after running it | No error shown. The saved source of the TODO 2a/2b, TODO 3 and TODO 4 cells contained `raise NotImplementedError("TODO 2a: calibrate")` and similar, yet those cells had outputs | Unknown. It did not contain the finished code. | Stopped using that copy and worked from Arya's repo notebook, which has TODO 1 to 3 filled in and passing the checks |
+| 8 Dec | Bhavanish | `board_link.py --port /dev/ttyACM0 info` after uploading | `TimeoutError: no answer to 'PING'` | cable in the UART port (CH343, "USB Single Serial"), but USB CDC On Boot = Enabled sends `Serial` to the native USB port | moved the cable to the port marked USB ("USB JTAG/serial debug unit") |
+| 8 Dec | Bhavanish | `run_on_board.py` with the demo model | `OSError: expected prediction 0, got S 0`; board summary `why=timeout frames_ok=0 bad_crc=0` (found with `bhavanish/debug_stream.py`) | the 1,213-byte window frame never fully arrived over native USB: the default receive buffer is too small and bytes were lost | `Serial.setRxBufferSize(4096)` before `Serial.begin()` in `setup()`; costs 3,976 bytes of SRAM (sram_free 338,256 to 334,280) |
+| 8 Dec | Bhavanish | pasted export + info + run + cp in one go | INFO showed `model ptq8` after exporting ptq2; `cp: cannot stat 'results_ptq2.json'` | the commands ran before I uploaded the new model.h in the Arduino IDE | deleted the wrong log, uploaded, checked INFO, then ran; now always check INFO before a run |
+| 3 Dec | Arya | ran the notebook with nbconvert from outside its folder | `ModuleNotFoundError: No module named 'team_motion'` | Python looks for team_motion.py in the folder it runs from | run from the repo folder |
+| 3 Dec | Arya | `pip install` on Python 3.14 | no error, but the README says 3.10–3.12 | newer Python than tested | all packages installed; 28/28 tests confirm it works |
+| 3 Dec | Arya | re-ran training on another laptop | models differed by about 0.00005 (same accuracy) | tiny floating-point differences between machines | final 4 models taken from one run (Anushka's) |
+| 12 Dec | Bhavanish | git pull before the qat2 run | model MD5s changed; np.array_equal showed float W0-W2/b0-b2, ptq8 Wq0 and scales, ptq2 scales differ | the notebook was re-run (new float model), so ptq8/ptq2 were re-quantised from it and the Dec 8 board runs no longer match the files | re-ran all four models on the board; old runs kept in runs/old_dec8/ |
 
 ## 7. LLM log
 We used LLMs to learn and to check our work. Each entry says what we asked, what it said, and where it was wrong or had to be checked.
 
-### Bhavanish
+### Bhavanish (board, Tasks 6–7, Q6–Q8)
 
 | date | tool | what I asked | what it said / gave | where it was wrong or I had to check |
 |---|---|---|---|---|
@@ -632,7 +596,7 @@ We used LLMs to learn and to check our work. Each entry says what we asked, what
 | | | | | |
 | 8 Dec 2026 | Claude | PING timeout, then the stream failing with `got S 0` | First said move the cable to the USB port (fixed PING); then had me run a debug script, read `frames_ok=0`, and said add `Serial.setRxBufferSize(4096)` | Its first fix was only half: PING worked but streaming still failed. It guessed the RX buffer cause ("fairly sure, not certain"); the fix worked. It predicted warm ≈ cold only if the model fits in a 64 KB cache; our sdkconfig says 32 KB, so its first prediction was wrong |
 
-### Anushka's entries (Task 5, Q4, Q5)
+### Anushka (Task 5, Q4, Q5)
 
 | Date | What I asked | What it said | Where it was wrong or needed checking |
 |---|---|---|---|
@@ -643,7 +607,7 @@ We used LLMs to learn and to check our work. Each entry says what we asked, what
 | 3 Dec 2026 | How to read the confusion matrix | Each row is the real gesture and each column is the guessed gesture, so the diagonal shows correct answers. | No mistake. The totals matched our results (108, 46 and 93). |
 
 
-### Arya's entries (Tasks 3–4, TODO 1–3, Q2–Q4)
+### Arya (Tasks 3–4, TODO 1–3, Q2–Q4)
 
 | Task | What I asked | What it said | Where it was wrong or needed checking |
 |---|---|---|---|
@@ -652,7 +616,7 @@ We used LLMs to learn and to check our work. Each entry says what we asked, what
 | Task 4 (Q4) | Why does PTQ collapse at 2 bits? | Said the first layer barely responds because 99% of its weights become 0 | Wrong. Anushka's layer-by-layer test showed that with only layer 0 at 2 bits the model still gets about 90/120. The collapse comes from all three layers together. I fixed Q4. |
 | Task 4 (Q4) | Why can small weights be zeroed without losing accuracy? | Said the large weights "dominate the sum" | This was a claim, not a proof. We tested it by zeroing only those weights: 108/120 at 4 bits, 104/120 at 3 bits, so the claim held. |
 
-# Kanishk's entries (Tasks 1, 2, 8, report)
+### Kanishk (Tasks 1, 2, 8, report)
 
 | date | tool | what I asked | what it said / gave | where it was wrong or I had to check |
 |---|---|---|---|---|

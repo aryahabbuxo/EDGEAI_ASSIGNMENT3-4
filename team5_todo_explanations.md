@@ -144,46 +144,6 @@ We compared the integer forward-pass results against the original float model in
 
 Also, 28 unit tests (team5_test_quantiser.py) check ranges, bias units, overflow and determinism. All 28 tests pass.
 
-Part B: Understanding the experimental results
-Experimental results:
-
-
-Bits	Accuracy	Zero weights in layer 0
-8	0.900	2%
-6	0.900	8%
-4	0.900	35%
-3	0.850	70%
-2	0.383	99%
-Q7. Which of your guesses were right, and which were wrong?
-
-My guesses for 8-bit, 6-bit and 2-bit quantisation were approximately correct. My 4-bit guess was wrong because accuracy stayed at 0.900 instead of dropping to 0.850. My 3-bit guess was also too pessimistic because accuracy was 0.850.
-
-Q8. Something that surprised you: why did 4 bits not drop at all, even though 35% of layer-0 weights became zero?
-
-The large-magnitude weights survived quantisation. They dominate the sum in each neuron, so losing smaller weights barely changes which gesture wins. Therefore, the model maintained its original accuracy.
-
-Q9. Why did 2 bits collapse? Use the 99% number in your answer.
-
-At 2 bits, 99% of layer-0 weights became zero, meaning almost all the weights lost their contribution. The model lost too much information, causing accuracy to collapse to 0.383. However, 0.383 is still above chance (0.17) because the 1% of surviving weights in layer 0 and the less-damaged later layers (91% and 84% zeros) still carry a little signal.
-
-Q10. Why is 3 bits only slightly worse than 4, even though 70% of the weights became zero?
-
-Although 70% of the weights became zero, the remaining large-magnitude weights preserved much of the useful information. Since these weights dominate the sum in each neuron, losing smaller weights barely changes which gesture wins. This explains why accuracy only decreased slightly to 0.850.
-
-Q11. One thing you learned that you didn't know before running it.
-
-I learned that the magnitude of a weight matters more than the total number of surviving weights. Large-magnitude weights dominate the sum in each neuron, so many small weights can become zero without changing the predicted gesture.
-
-Part C: Prediction for the next experiment (QAT)
-Q12. At 2 bits, will QAT score higher than 0.383? Give a number and a reason.
-
-My prediction is 0.550. QAT should improve accuracy because the model learns to adjust its weights while accounting for quantisation errors during training.
-
-Q13. Will QAT reach the float model's 0.900 at 2 bits? Why or why not?
-
-I do not think QAT will reach 0.900 at 2 bits because only three signed values are available for each weight. Although retraining can compensate for some quantisation errors, the extremely limited precision still causes significant information loss.
-
-What went wrong and how it was fixed
 During development, we tested and debugged the quantiser to ensure that the integer calculations were correct and consistent. We used 28 unit tests covering value ranges, bias units, overflow and determinism. All 28 tests passed.
 
 "Importing team_motion failed when running the notebook from outside its folder. We fixed this by running the notebook from the repository folder."
