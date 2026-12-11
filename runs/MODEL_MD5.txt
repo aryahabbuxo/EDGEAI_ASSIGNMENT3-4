@@ -1,0 +1,4 @@
+b319839fd9277a7e445f342210fde39f  model_float.npz
+3ec42be076c8b0ff82d36a2331fb02e3  model_ptq8.npz
+5819650c4e5cc5bbeb4b13403b915dee  model_ptq2.npz
+268a12d326c7f89f29d7ea6e21db282b  model_qat2.npz

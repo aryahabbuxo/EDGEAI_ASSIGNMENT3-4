@@ -1,0 +1,28 @@
+board model: ptq2 (int8, 2-bit weights), 41,048 bytes of weights and biases
+OK kernel=c
+  kernel c    : accuracy 0.383 on 120 held-out windows
+OK kernel=ansi
+  kernel ansi : accuracy 0.350 on 120 held-out windows
+OK kernel=simd
+  kernel simd : accuracy 0.350 on 120 held-out windows
+  ansi gives the same answer as c on 105/120 windows
+  simd gives the same answer as c on 105/120 windows
+  flash c     warm:    3888.0 us average (min 3883, max 3890)
+  flash c     cold:    3891.9 us average (min 3887, max 3893)
+  flash ansi  warm:    2868.5 us average (min 2864, max 2870)
+  flash ansi  cold:    2872.1 us average (min 2868, max 2873)
+  flash simd  warm:    2086.6 us average (min 2084, max 2091)
+  flash simd  cold:    2103.0 us average (min 2101, max 2108)
+  sram  c     warm:    3266.9 us average (min 3265, max 3271)
+  sram  c     cold:    3270.0 us average (min 3268, max 3274)
+  sram  ansi  warm:    2244.9 us average (min 2243, max 2249)
+  sram  ansi  cold:    2247.5 us average (min 2246, max 2251)
+  sram  simd  warm:     638.5 us average (min 635, max 641)
+  sram  simd  cold:     641.1 us average (min 638, max 644)
+  psram c     warm:    3707.8 us average (min 3702, max 3712)
+  psram c     cold:    3712.4 us average (min 3709, max 3715)
+  psram ansi  warm:    2687.9 us average (min 2684, max 2690)
+  psram ansi  cold:    2688.8 us average (min 2685, max 2691)
+  psram simd  warm:    1268.4 us average (min 1265, max 1273)
+  psram simd  cold:    1274.2 us average (min 1272, max 1278)
+saved results_ptq2.json
