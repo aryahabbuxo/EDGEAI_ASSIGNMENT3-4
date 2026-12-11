@@ -50,6 +50,7 @@ TODO: add confusion matrices for ptq2 and qat2 (cell B in `kanishk/kanishk_cells
 | qat2 | 0.775 | simd | 0.800 | 110/120 |  |
 
 Scores in `results_*.json` are rounded to 5 decimals, so a difference up to 0.00001 means 'identical'.
+Float's 0.00002 is a real, tiny float rounding difference (see Q6); it changes none of the 120 answers.
 
 ### Task 7: placement, warm and cold, two runs per model (Bhavanish)
 #### Memory on the board (from INFO, latest run)
@@ -126,7 +127,7 @@ Source: `team5_predictions.md`. The Task 4 predictions were written after the sw
 | 2 (QAT) | 0.550 | 0.775 | Underestimated: QAT let the useful weights settle on values that survive at ±1 × scale. |
 
 ### Task 7 (Bhavanish)
-Source: `bhavanish/TASK7_PREDICTIONS.md` (written before any board result) and `bhavanish/tables_task6_7.md`. ESP32-S3 data cache in our build: 32 KB, 8-way, 32-byte line size (`~/.arduino15/packages/esp32/tools/esp32s3-libs/3.3.12/sdkconfig`, esp32 core 3.3.12).
+Source: `bhavanish/TASK7_PREDICTIONS.md` (drafted on 7 Dec, before any board run, but first committed on 8 Dec in the same commit as our first board results (731c569), so git does not prove the order. The file has not been edited since; the wrong predictions are left exactly as written) and `bhavanish/tables_task6_7.md`. ESP32-S3 data cache in our build: 32 KB, 8-way, 32-byte line size (`~/.arduino15/packages/esp32/tools/esp32s3-libs/3.3.12/sdkconfig`, esp32 core 3.3.12).
 
 | quantity | prediction | reason | measured | right? why not? |
 |---|---|---|---|---|
@@ -213,7 +214,7 @@ Only three steps use floats, and each is one float32 operation written the same 
 
 **Why float models usually do not match to the last bit.** A float sum of 600 terms is rounded after every addition, and float addition is not associative, so the result depends on the order. NumPy's BLAS adds in blocks with vector instructions; the board adds one term at a time. Our float model shows exactly this: scores differ in the 5th decimal (0.00002), but not enough to change any of the 120 answers.
 
-**Contrast with ESP-NN (from the same runs).** For ptq8, `ansi` and `simd` also agree with `c` on 120/120. For ptq2 they agree on only **105/120** and accuracy drops from 0.383 to 0.350. ESP-NN requantises with an integer multiplier and a shift instead of our one float multiply, so a value can land one step away; a 2-bit model has tiny score margins, so that one step flips 15 answers. (Kanishk explains this in Q10.) For qat2, `ansi` and `simd` agree with `c` on **110/120** windows (0.800 vs `c`'s 0.775), compared with ptq2's 105/120 and ptq8's 120/120.
+**Contrast with ESP-NN (from the same runs).** For ptq8, `ansi` and `simd` also agree with `c` on 120/120. For ptq2 they agree on only **105/120** and accuracy drops from 0.383 to 0.350. ESP-NN requantises with an integer multiplier and a shift instead of our one float multiply, so a value can land one step away; a 2-bit model has tiny score margins, so that one step flips 15 answers. (Kanishk explains this in Q10.) For qat2, `ansi` and `simd` agree with `c` on **110/120** windows (ptq2: 105/120, ptq8: 120/120). Their accuracy is 0.800 against 0.775 with `c`, but that is 3 windows (2.5 points), within the noise, so ESP-NN is not "better": it rounds some windows differently, and a few of them happen to land right.
 
 ### Q7, Q8 (Bhavanish)
 **Q7. Why do the warm times hardly depend on where the weights are, while the cold times do?**
@@ -231,7 +232,7 @@ Only three steps use floats, and each is one float32 operation written the same 
 
 - The data cache of our build is **32 KB, 8-way set-associative, with 32-byte lines**: 1,024 lines in total. Source: the esp32 Arduino core 3.3.12 build configuration, `~/.arduino15/packages/esp32/tools/esp32s3-libs/3.3.12/sdkconfig` (`CONFIG_ESP32S3_DATA_CACHE_32KB=y`, `CONFIG_ESP32S3_DATA_CACHE_8WAYS=y`, `CONFIG_ESP32S3_DATA_CACHE_LINE_32B=y`). The chip could run a 64 KB data cache; the Arduino core chooses 32 KB and gives the other 32 KB to the heap. Flash and PSRAM are read through this cache; internal SRAM is read directly.
 - Our int8 model is **41,048 bytes = 1,283 cache lines**, which is *more* than the 1,024 lines the cache holds. One inference walks through all the weights in order, so by the time it comes back to the first weights (next inference) they have already been pushed out by the later ones. **Every inference misses the cache, even a "warm" one.** So:
-  - cold ≈ warm everywhere: emptying the cache first adds only 3 to 5 µs (about 0.1%), because there was almost nothing useful left in it anyway;
+  - cold ≈ warm everywhere: emptying the cache first adds at most 4 µs (about 0.1%), because there was almost nothing useful left in it anyway;
   - warm flash (3889 µs) and warm PSRAM (3713 µs) are **slower than warm SRAM (3268 µs)**: about 621 µs and 444 µs per inference are spent fetching weights over the external bus.
 - With a 64 KB cache the 41 KB model would fit, warm flash would equal warm SRAM, and only cold runs would pay. That is the behaviour the question describes; it holds for models smaller than the cache. (Rebuilding the core with `CONFIG_ESP32S3_DATA_CACHE_64KB` would be the experiment that proves it; we did not do it.)
 - The float model (162,968 bytes, about 5× the 32 KB cache) shows the effect at full size: warm and cold are identical (6465.3 vs 6465.1 µs from flash), and flash is **2.9× slower** than SRAM.
@@ -240,7 +241,7 @@ Only three steps use floats, and each is one float32 operation written the same 
 
 **Run-to-run spread.** Run 1 and run 2 (board reset in between) differed by **at most 0.2 µs** in any average (under 0.01%). Inside one run, single inferences ranged over about **7 µs** (e.g. qat2 flash warm: min 3883, max 3890), about 0.2%. So any difference above about 1% is a real effect, and everything in the table above is well beyond the noise. The timing is this steady because nothing else runs on the chip: no Wi-Fi, one task, and USB only between runs.
 
-**Prediction vs measured** (`bhavanish/TASK7_PREDICTIONS.md`, committed before our own runs): we predicted warm times to be within a few % across places and cold runs to be 1.5 to 3× slower in flash and PSRAM. **Both were wrong for the int8 models**, because we assumed 41 KB fits in the cache. We were right that PSRAM beats flash when cold, that SRAM is unaffected by emptying the cache, that ptq2 takes the same time as ptq8, and that the float model is slower from flash and PSRAM even when warm.
+**Prediction vs measured** (`bhavanish/TASK7_PREDICTIONS.md`, drafted on 7 Dec before any board run, committed together with the first results on 8 Dec (731c569) and never edited since): we predicted warm times to be within a few % across places and cold runs to be 1.5 to 3× slower in flash and PSRAM. **Both were wrong for the int8 models**, because we assumed 41 KB fits in the cache. We were right that PSRAM beats flash when cold, that SRAM is unaffected by emptying the cache, that ptq2 takes the same time as ptq8, and that the float model is slower from flash and PSRAM even when warm.
 
 **Bonus finding (for Q9 / Q13).** Float in SRAM (2242 µs) is *faster* than int8 with our plain loop in SRAM (3268 µs). The S3 has a hardware floating-point unit with a fused multiply-add, while the int8 loop has to load each byte, sign-extend it, multiply and add. Int8 only wins with ESP-NN's vector instructions: `simd` in SRAM takes **639 µs** (3.5× faster than float in SRAM). And `simd` from flash takes 2087 µs: fast maths is wasted if the weights have to come over the external bus. (Likely explanation; it could be confirmed from the compiled assembly.)
 
