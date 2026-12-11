@@ -23,7 +23,8 @@
  Kernel c, mean of two runs per model (whiskers min..max run, too small to see: < 0.2 µs). The 41 KB int8 models are larger than the 32 KB data cache, so cold ≈ warm everywhere and flash/PSRAM are slower than SRAM even warm; the 163 KB float model makes this 2.9× worse from flash. SRAM is always fastest, PSRAM always beats flash.
 
 ### Figure 4: Verdict (Anushka)
-TODO(Anushka): insert `figures/verdict.png` and a one-line finding caption.
+![Verdict](figures/verdict.png)
+ ptq8 is as accurate as float (0.900) at a quarter of the size and 3.5 times the speed. The 2-bit models would be four times smaller again if packed, but they are less accurate (qat2 0.775, ptq2 0.383) and no faster. Accuracy is with kernel `c`, and times are the fastest warm run.
 
 ### Extra: float confusion matrix (Kanishk)
 ![Float confusion matrix](figures/confusion_float.png)
@@ -595,6 +596,6 @@ TODO(Kanishk): your entries.
 | Member | What they did |
 |---|---|
 | Arya Habbu | Set up and owns the GitHub repo. Wrote TODO 1–3 (`quantise_tensor`, `calibrate`, `quantise`, `int_forward`) with help from an LLM (see LLM log), and 28 unit tests for them. Ran the Task 4 PTQ sweep and plot, wrote the predictions log, Q2–Q4 and the line-by-line explanations of TODO 1–3. Reviewed and merged Anushka's QAT branch, wrote the model-check script, and changed the notebook's Task 6 cell to load the saved models so Tasks 6–9 could be run without retraining. |
-| Anushka Phookan | TODO(Anushka) |
+| Anushka Phookan | Wrote the `fake_quant` function (TODO 4) and tests for it. Trained the 2-bit model with quantisation-aware training (Task 5), made the plot comparing it with plain quantisation (Figure 2), and saved the four model files. Ran three extra checks: confusion matrices, testing each layer at 2 bits on its own, and training the float model for 15 more epochs to show QAT's gain isn't just extra training. Reviewed Arya's quantiser code (TODO 1 to 3). Wrote the TODO 4 explanation, Q4, Q5, Q12, Q13 and the Task 9 table. |
 | Kasireddy Venkata Bhavanish Reddy | Ran the day-one board check and fixed two board problems (UART vs USB port; the USB receive buffer losing frames, fixed with `Serial.setRxBufferSize(4096)`). Ran all four models on the board twice each, re-ran them after the models changed on 12 Dec, built the Task 6/7 tables and Figure 3 from the results files, found the 32 KB data cache in the core's sdkconfig, wrote Q6 to Q8, and recorded the video. |
 | Kanishk Pundir | TODO(Kanishk) |
