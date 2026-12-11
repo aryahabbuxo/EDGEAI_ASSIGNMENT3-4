@@ -1,5 +1,9 @@
-# Kanishk's files (Tasks 1, 2, 8)
-- `kanishk_tasks_1_2_colab.ipynb`: the notebook I ran in Colab WITH outputs (Task 1 plots, float baseline, confusion matrix). It reads the official `model_float.npz` and changes nothing.
-- `kanishk_cells.py`: extra cells for later: the ptq2/qat2 confusion matrices (cell B) and the Task 8 table and Q10 evidence (cell C). To be added to the team notebook by Arya after the final run, or run separately once the four `results_*.json` exist.
-- `kanishk_task8_notes.md`: Task 8 prediction reasoning and Q9 to Q11 skeleton.
-Figures for the report are in `../report/figures/`.
+# Kanishk's files (Tasks 1, 2, 8 and the report)
+
+| file | what it is |
+|---|---|
+| 
+| `kanishk_tasks_1_2_colab.ipynb` | Colab notebook, run with outputs: Task 1 plots, Task 2 float baseline and confusion matrix. Reads the official `model_float.npz`, changes nothing. |
+| `task8_analysis.py` | Task 8 analysis. Run from the repo root: `python kanishk/task8_analysis.py`. Reads `results_*.json`, `runs/results_*_run{1,2}.json` and `model_*.npz`; writes `reports/figures/confusion_float_ptq2_qat2.png`. Does not run the team notebook, so the board results stay valid. |
+| `task8_output.md` | The tables the script printed (copied into `reports/REPORT.md`). |
+| `kanishk_cells.py`, `kanishk_task8_notes.md` | Early drafts, superseded by `task8_analysis.py` and the finished Q9 to Q11 in the report. Kept for the record. |
