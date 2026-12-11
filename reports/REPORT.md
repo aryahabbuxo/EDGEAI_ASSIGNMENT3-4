@@ -108,7 +108,14 @@ TODO(Kanishk): paste output of cell C (`kanishk/kanishk_cells.py`) once the four
 | qat2 | | | | | | /120 | /120 |
 
 ### Task 9: verdict table (Anushka)
-TODO(Anushka): size (stored and packed), accuracy, best time and where, agreement with Python.
+| Model | Stored size | Size if packed | Accuracy (kernel c) | Fastest time (where) | Accuracy at that speed | Board = Python (kernel c) |
+|---|---|---|---|---|---|---|
+| float | 162,968 B | 162,968 B | 0.900 (108/120) | 2,242 µs (SRAM, c) | 0.900 | 120/120 |
+| ptq8 | 41,048 B | 41,048 B | 0.900 (108/120) | 639 µs (SRAM, simd) | 0.900 | 120/120 |
+| ptq2 | 41,048 B | 10,568 B | 0.383 (46/120) | 639 µs (SRAM, simd) | 0.350 | 120/120 |
+| qat2 | 41,048 B | 10,568 B | 0.775 (93/120) | 639 µs (SRAM, simd) | 0.800 | 120/120 |
+
+Sizes and times are from `results_<model>.json` (two board runs each). "Size if packed" puts four 2-bit weights in each byte (10,160 B) and keeps the 102 biases as int32 (408 B); it was calculated, not built. The fastest time is the best warm average. The `simd` kernel changes a few ptq2 and qat2 answers (105/120 and 110/120 agree with `c`), so accuracy is shown for both kernels.
 
 ---
 
@@ -281,7 +288,16 @@ Since one byte has 8 bits, we could fit four 2-bit weights in each byte. Then th
 
 However, before using each weight, the board would have to pull its 2 bits out of the byte (a shift and a mask) and turn them back into -1, 0 or +1. That is extra work every time. We did not build or time a packed version, so we don't know how much slower it would be.
 
-**Q13.** TODO: needs the qat2 board results.
+**Q13. Which version would you ship, with which placement and kernel, and why?**
+
+We would ship **ptq8, with the weights in SRAM and the `simd` kernel.**
+
+- It is as accurate as the float model: both get 108 of 120 right.
+- It is 3.5 times faster: 639 µs, against 2,242 µs for float.
+- It is about four times smaller: 41,048 bytes, against 162,968.
+- The fast `simd` kernel gives the same answers as the plain one on all 120 windows, so the speed costs no accuracy.
+
+The 2-bit models are worse. ptq2 gets only 46 of 120 right, and qat2 gets 93. As built, both are the same size and speed as ptq8. Packing them would make them smaller, but we did not build or time that.
 
 ---
 
