@@ -30,7 +30,17 @@
 ![Float confusion matrix](figures/confusion_float.png)
  The float model is perfect on idle, circle and tilt; its 12 errors are concentrated on shake (14/20) and knock (15/20).
 
-TODO: add confusion matrices for ptq2 and qat2 (cell B in `kanishk/kanishk_cells.py`, after the team's final run).
+### Extra: where the 2-bit models break (Kanishk)
+![Confusion matrices: float, ptq2, qat2](figures/confusion_float_ptq2_qat2.png)
+ptq2 collapses on wave (0/20) and tilt (1/20), and qat2 wins most of it back, but shake (10/20) and wave (12/20) stay weak. Built from the board's own answers with kernel c (`kanishk/task8_analysis.py`); the board matches our Python on 120/120 windows for every model, so these are the same answers as `int_forward`.
+
+| model | idle | wave | circle | shake | knock | tilt | overall |
+|---|---|---|---|---|---|---|---|
+| float | 20/20 | 19/20 | 20/20 | 14/20 | 15/20 | 20/20 | 108/120 |
+| ptq2 | 14/20 | 0/20 | 6/20 | 10/20 | 15/20 | 1/20 | 46/120 |
+| qat2 | 20/20 | 12/20 | 15/20 | 10/20 | 18/20 | 18/20 | 93/120 |
+
+In ptq2, 11 waves are called circle, 6 wave windows are called tilt, and 18 of the 20 tilts are called wave. QAT fixes idle (20/20), knock (18/20) and tilt (18/20) but 7 shakes are still called wave. The float model's own errors were mostly shake and knock.
 
 ---
 
@@ -100,13 +110,40 @@ Each cell: average over the runs, then [min .. max of the run averages] and the 
 | qat2 | psram | 3708 | 3714 | 3709 | 3715 |
 
 ### Task 8: kernels c, ansi, simd (Kanishk)
-TODO(Kanishk): paste output of cell C (`kanishk/kanishk_cells.py`) once the four results files are in the repo.
+All numbers come from the final `results_*.json` (run 2; run 1 is in `runs/`) with `python kanishk/task8_analysis.py`. Warm, weights in SRAM, microseconds per inference. Output is saved in `kanishk/task8_output.md`.
 
-| model | c (us) | ansi (us) | simd (us) | simd / c speed-up | ansi vs c | simd agrees with c | ansi agrees with c |
+| model | c (us) | ansi (us) | simd (us) | ansi vs c | simd vs c | ansi agrees with c | simd agrees with c | accuracy c / ansi / simd |
+|---|---|---|---|---|---|---|---|---|
+| ptq8 | 3268.2 | 2244.8 | 638.5 | 1.46x faster | 5.12x faster | 120/120 | 120/120 | 0.900 / 0.900 / 0.900 |
+| ptq2 | 3267.0 | 2244.9 | 638.5 | 1.46x faster | 5.12x faster | 105/120 | 105/120 | 0.383 / 0.350 / 0.350 |
+| qat2 | 3267.1 | 2244.8 | 638.5 | 1.46x faster | 5.12x faster | 110/120 | 110/120 | 0.775 / 0.800 / 0.800 |
+| float | 2241.7 | not available | not available | - | - | - | - | 0.900 (c only) |
+
+The three int8 models are within 0.04 % of each other in every cell, and run 1 and run 2 differ by at most 0.14 us (0.01 %). ansi and simd gave identical answers on all 120 windows for every model. One window is 0.83 points, so the accuracy changes under ESP-NN (ptq2 -4 windows, qat2 +3 windows) are noise, not a better or worse kernel.
+
+**Speed-up depends on where the weights live** (ptq8, warm):
+
+| placement | c (us) | ansi (us) | simd (us) | c to ansi | ansi to simd | c to simd |
+|---|---|---|---|---|---|---|
+| sram | 3268.2 | 2244.8 | 638.5 | 1.46x | 3.52x | 5.12x |
+| psram | 3712.6 | 2687.0 | 1270.7 | 1.38x | 2.11x | 2.92x |
+| flash | 3889.2 | 2868.4 | 2086.6 | 1.36x | 1.37x | 1.86x |
+
+**float vs int8 with the plain loop** (kernel c, warm, us):
+
+| placement | float | ptq8 c | ptq8 simd |
+|---|---|---|---|
+| sram | 2241.7 | 3268.2 | 638.5 |
+| psram | 3971.0 | 3712.6 | 1270.7 |
+| flash | 6465.3 | 3889.2 | 2086.6 |
+
+**Why ESP-NN disagrees with c** (scores are the board's kernel c scores; one integer step in the last layer's input moves a score by in_scale x w_scale, the "step"):
+
+| model | step | median margin (top1 - top2) | windows disagreeing | of those: margin = 0 (tie) | margin = exactly 1 step | any other margin | ties among agreeing windows |
 |---|---|---|---|---|---|---|---|
-| ptq8 | | | | | | /120 | /120 |
-| ptq2 | | | | | | /120 | /120 |
-| qat2 | | | | | | /120 | /120 |
+| ptq8 | 0.00186 | 6.048 | 0 | 0 | 0 | 0 | 0 |
+| ptq2 | 0.23638 | 0.473 | 15 | 8 | 7 | 0 | 12 |
+| qat2 | 0.26346 | 0.263 | 10 | 4 | 6 | 0 | 13 |
 
 ### Task 9: verdict table (Anushka)
 | Model | Stored size | Size if packed | Accuracy (kernel c) | Fastest time (where) | Accuracy at that speed | Board = Python (kernel c) |
@@ -153,8 +190,15 @@ Source: `bhavanish/TASK7_PREDICTIONS.md` (drafted on 7 Dec, before any board run
 | inside one run: max much higher than min | yes, a few outliers | interrupts (USB, the RTOS tick) land inside some inferences | span 5–7 µs (0.15–0.22%), e.g. qat2 flash warm 3883..3890 µs, float sram warm 2240..2245 µs | Smaller than expected — only ~0.2% jitter because nothing else runs on the core. |
 
 ### Task 8 (Kanishk)
-Predictions are in `report/TASK8_PREDICTIONS.md` (committed before any board result existed; the git commit time is the proof).
-TODO(Kanishk): table of predicted vs measured, and why we were wrong where we were.
+The predictions are in `reports/TASK8_PREDICTIONS.md`. It was committed on 3 Dec 14:18 (`git log`), five days before the first board result (8 Dec 15:31), so the order is: predict, then measure. They were drafted with Claude (see the LLM log) and left unchanged afterwards.
+
+| # | prediction | measured | verdict | why |
+|---|---|---|---|---|
+| 1 | ansi is about as fast as c (0.8x to 1.3x) | ansi is 1.46x faster than c in SRAM (1.38x PSRAM, 1.36x flash) | **wrong** | Both are plain multiply-add loops, so we expected the same speed. ESP-NN's portable C is clearly faster. We did not find out why: we did not compare compiler settings or the generated assembly. |
+| 2 | simd is 3x to 6x faster than c | 5.12x in SRAM (inside the range), 2.92x in PSRAM and 1.86x in flash (below it) | **right only for SRAM** | We treated it as a compute question. With weights in flash or PSRAM the chip waits for memory, so the fast maths cannot show. |
+| 3 | 2-bit models run at the same speed as 8-bit | within 0.04 % in every cell | **right** | Same bytes and same loop: a 2-bit weight still takes one byte. |
+| 4 | simd disagrees with c on a few windows out of 120 | ptq8 0, ptq2 15, qat2 10 | **partly wrong** | "A few" fits ptq8 but not the 2-bit models: 10 to 15 windows is 8 to 12.5 % of the test set. |
+| 5 | the 2-bit models disagree more than ptq8 | yes: 15 and 10 against 0 | **right** | Explained with the score step in Q10: for 2-bit one step moves a score by 0.24 to 0.26, for ptq8 by 0.002. |
 
 ---
 
@@ -278,7 +322,32 @@ Cost, estimated from our own float measurements: the extra time over SRAM was 4,
 That is a bandwidth limit, not a compute limit, and it would cost energy (external reads draw more power than SRAM). A gesture model only needs one answer per 2 s window, so 22 to 54 ms would still work for a doorbell, but it would be 10 to 25× slower than our float model in SRAM (2.2 ms), and 35 to 85× slower than ptq8 with simd in SRAM (0.64 ms). Ways out: pack the weights (2-bit, 4 per byte: 2 MB of int8 becomes 512 KB), keep the most-used layer in SRAM, or use a smaller model.
 
 ### Q9, Q10, Q11 (Kanishk)
-TODO(Kanishk): after the board results. Skeleton answers are in `kanishk/kanishk_task8_notes.md`.
+
+**Q9. How much faster is simd than c, and where does the gain come from? What is SIMD?**
+
+With the weights in SRAM (warm), ptq8 takes 3,268 us with our plain loop (c), 2,245 us with ESP-NN's portable C (ansi) and 639 us with ESP-NN's S3 vector version (simd). So simd is **5.12x faster than c** (c divided by simd). ptq2 and qat2 give the same ratio, and our two runs agree to 0.14 us.
+
+We predicted that ansi would be about as fast as c, so that the whole gain would be the vector instructions. That was only partly right. ansi is already 1.46x faster than c (we do not know why), and simd is a further 3.52x faster than ansi (1.46 x 3.52 = 5.12). So the vector instructions are the bigger part of the gain, but not all of it.
+
+SIMD means "single instruction, multiple data": one instruction works on a whole register of values at once, instead of one value at a time. The ESP32-S3 datasheet lists a 128-bit data bus and dedicated SIMD instructions (ESP32-S3 Series Datasheet v2.1, "CPU and Memory" features, https://documentation.espressif.com/esp32-s3_datasheet_en.html). 128 bits is 16 int8 values, so in principle up to 16 multiply-adds per instruction; we did not read the Technical Reference Manual for the exact register layout. We measured only 3.52x over ansi. We did not measure why; a likely reason is that the input conversion and the last layer still run as normal code and that the vector loads have to wait for memory.
+
+The gain also depends on where the weights live. simd over c is 5.12x in SRAM, 2.92x in PSRAM and only 1.86x in flash. From flash, simd takes 2,087 us, which is 3.3x slower than from SRAM, while the plain loop is only 1.19x slower from flash (3,889 against 3,268 us). Once the maths is fast, the chip spends its time waiting for the weights, and the 41 KB model does not fit in the 32 KB data cache (Bhavanish found this in the core's sdkconfig), so each pass reads from the real memory. Fast maths only pays off when the weights are in SRAM.
+
+One more finding: with the plain loop, float in SRAM (2,242 us) is faster than int8 (3,268 us), so int8 does not save time by itself. It saves bytes: from flash, float takes 6,465 us against 3,889 us for int8. int8 only wins on speed with simd. (We have not tested why float is faster in SRAM. A possible reason is that the S3 has a single-precision floating-point unit, which the same datasheet lists.)
+
+**Q10. Why does ESP-NN disagree with our loop on some windows, and why more for the 2-bit models?**
+
+Our loop does one float multiply and one rounding with `floor(x + 0.5)`, the same rule as our Python. ESP-NN turns the multiplier into an integer multiplier and a shift and rounds in two steps. So for some hidden activations the two can differ by one integer step. ansi and simd gave identical answers on all 120 windows for every model, so the difference is ESP-NN's rounding against ours, not vector against scalar.
+
+Agreement with c: ptq8 120/120, ptq2 105/120, qat2 110/120. The reason only the 2-bit models disagree is how much one step is worth. In the last layer, one integer step moves a score by in_scale x w_scale. For ptq8 that is 0.0019. For ptq2 it is 0.236 and for qat2 it is 0.263, because with only the values -1, 0, +1 the weight scale is large. The median gap between the best and second-best score is 6.05 for ptq8, more than 3,000 steps, so a one-step difference can never change its answer. For the 2-bit models the median gap is 0.47 and 0.26, about two steps or one.
+
+The data fit this exactly. All 25 windows where ESP-NN disagreed (15 for ptq2, 10 for qat2) had a gap of exactly 0 (a tie: 12 windows) or exactly one step (13 windows). None had any other gap. A one-step change in a hidden activation decides those windows. Ties are common in the 2-bit models: 20 of 120 windows for ptq2 and 17 of 120 for qat2, and ptq8 has none. We only have the board's c scores, not ESP-NN's, so we cannot show directly that an activation moved by one step; the evidence is consistent with it, not a proof.
+
+The accuracy changes under ESP-NN are noise: ptq2 goes from 0.383 to 0.350 (4 windows fewer) and qat2 from 0.775 to 0.800 (3 windows more). One goes down and the other up, so ESP-NN is not a better or worse kernel, it just flips a few coin-flip windows.
+
+**Q11. Why can the float model not use ESP-NN?**
+
+ESP-NN's layer kernels work only on int8: an int8 input, int8 weights and an int32 bias (the `s8` in `esp_nn_fully_connected_s8_...`). The float model has float32 weights, so there is nothing for them to run. The float model's INFO line lists only kernel `c`, `results_float.json` has only kernel c entries, and so the float row in our table says "not available". That is a limit of the library, not a bug.
 
 ### Q12, Q13 (Anushka)
 **Q12. Why is a 2-bit model no smaller as built, and how would we pack it?**
@@ -303,7 +372,7 @@ The 2-bit models are worse. ptq2 gets only 46 of 120 right, and qat2 gets 93. As
 ---
 
 ## 5. The four TODO functions, explained in our own words
-Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3). Each member must be able to explain one function aloud without notes.
+Source: `team5_todo_explanations.md` (Arya, TODO 1 to 3).
 
 ### TODO 1 to 3 (Arya)
 #### TODO 1: `quantise_tensor(W, bits)`
@@ -551,8 +620,6 @@ It is used inside the model during QAT, on the weights (at `bits`) and on the va
 ## 6. What broke and how we fixed it
 See `WHAT_BROKE.md` (one row per problem, with the error text).
 
----
-
 ## 7. LLM log
 We used LLMs to learn and to check our work. Each entry says what we asked, what it said, and where it was wrong or had to be checked.
 
@@ -576,7 +643,6 @@ We used LLMs to learn and to check our work. Each entry says what we asked, what
 | 3 Dec 2026 | How to read the confusion matrix | Each row is the real gesture and each column is the guessed gesture, so the diagonal shows correct answers. | No mistake. The totals matched our results (108, 46 and 93). |
 
 
-
 ### Arya's entries (Tasks 3–4, TODO 1–3, Q2–Q4)
 
 | Task | What I asked | What it said | Where it was wrong or needed checking |
@@ -586,8 +652,14 @@ We used LLMs to learn and to check our work. Each entry says what we asked, what
 | Task 4 (Q4) | Why does PTQ collapse at 2 bits? | Said the first layer barely responds because 99% of its weights become 0 | Wrong. Anushka's layer-by-layer test showed that with only layer 0 at 2 bits the model still gets about 90/120. The collapse comes from all three layers together. I fixed Q4. |
 | Task 4 (Q4) | Why can small weights be zeroed without losing accuracy? | Said the large weights "dominate the sum" | This was a claim, not a proof. We tested it by zeroing only those weights: 108/120 at 4 bits, 104/120 at 3 bits, so the claim held. |
 
-### Kanishk
-TODO(Kanishk): your entries.
+# Kanishk's entries (Tasks 1, 2, 8, report)
+
+| date | tool | what I asked | what it said / gave | where it was wrong or I had to check |
+|---|---|---|---|---|
+| 3 Dec | Claude | Which gestures will the float model confuse? | Guessed knock and shake would be confused with each other | **Wrong.** My real confusion matrix shows shake -> circle (4) and knock -> idle (4). I used the matrix, not the guess. |
+| 3 Dec | Claude | Check my notebook after Restart and Run All | Said the saved source of the TODO cells still raised NotImplementedError although the outputs showed results, so the file could not be the one that ran, and told me to look for a working Colab copy | Right that the file was inconsistent, but the advice to hunt for my own working copy was a detour: Arya's repo already had TODO 1 to 3 done and Anushka owns TODO 4. I switched to the repo. |
+| 12 Dec | Claude | Check that my Task 2 numbers still hold after the team re-ran the notebook and changed the models | Recomputed the confusion matrix from the current `model_float.npz` and the git history: identical (108/120, same matrix); the board's float answers equal the laptop's | Nothing wrong. This check was needed because my Task 2 numbers came from the 3 Dec model. |
+| 12 Dec | Claude | Look up the S3 vector and FPU facts for Q9 | Found the Espressif datasheet: 128-bit data bus, dedicated SIMD instructions, single-precision FPU | The datasheet does not give the vector register layout, so the report says "128 bits is 16 int8 values in principle" and says we did not read the TRM. |
 
 ---
 
@@ -596,6 +668,7 @@ TODO(Kanishk): your entries.
 | Member | What they did |
 |---|---|
 | Arya Habbu | Set up and owns the GitHub repo. Wrote TODO 1–3 (`quantise_tensor`, `calibrate`, `quantise`, `int_forward`) with help from an LLM (see LLM log), and 28 unit tests for them. Ran the Task 4 PTQ sweep and plot, wrote the predictions log, Q2–Q4 and the line-by-line explanations of TODO 1–3. Reviewed and merged Anushka's QAT branch, wrote the model-check script, and changed the notebook's Task 6 cell to load the saved models so Tasks 6–9 could be run without retraining. |
-| Anushka Phookan | Wrote the `fake_quant` function (TODO 4) and tests for it. Trained the 2-bit model with quantisation-aware training (Task 5), made the plot comparing it with plain quantisation (Figure 2), and saved the four model files. Ran three extra checks: confusion matrices, testing each layer at 2 bits on its own, and training the float model for 15 more epochs without rounding, which showed that QAT's small gain at 8, 6 and 4 bits (92.5% vs 90%) came from the extra training, not from the rounding. Reviewed Arya's quantiser code (TODO 1 to 3). Wrote the TODO 4 explanation, Q4, Q5, Q12, Q13 and the Task 9 table. |
+| Anushka Phookan | Wrote the `fake_quant` function (TODO 4) and tests for it. Trained the 2-bit model with quantisation-aware training (Task 5), made the plot comparing it with plain quantisation (Figure 2), and saved the four model files. Ran three extra checks: confusion matrices, testing each layer at 2 bits on its own, and training the float model for 15 more epochs to show QAT's gain isn't just extra training. Reviewed Arya's quantiser code (TODO 1 to 3). Wrote the TODO 4 explanation, Q4, Q5, Q12, Q13 and the Task 9 table. |
 | Kasireddy Venkata Bhavanish Reddy | Ran the day-one board check and fixed two board problems (UART vs USB port; the USB receive buffer losing frames, fixed with `Serial.setRxBufferSize(4096)`). Ran all four models on the board twice each, re-ran them after the models changed on 12 Dec, built the Task 6/7 tables and Figure 3 from the results files, found the 32 KB data cache in the core's sdkconfig, wrote Q6 to Q8, and recorded the video. |
-| Kanishk Pundir | TODO(Kanishk) |
+| Kanishk Pundir | Made the Task 1 gesture plots and Q1 and checked the Task 2 float baseline (108/120 and its confusion matrix) against the team's official model. Wrote the Task 8 analysis script (`kanishk/task8_analysis.py`), the Task 8 tables, predicted-vs-measured table, the ptq2/qat2 confusion figure and Q9 to Q11 from the final board results. Assembled the report and the "what broke" log. Drafted Q1, ran the task 2 and task 8, then checked the numbers against the plots and the `results_*.json` files.  |
+
