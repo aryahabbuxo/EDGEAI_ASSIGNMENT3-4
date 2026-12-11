@@ -19,7 +19,8 @@
  Rounding after training (PTQ) works fine down to 4 bits but fails at 2 bits (38.3%); training with rounding (QAT) brings 2 bits back up to 77.5%.
 
 ### Figure 3: Placement (Bhavanish)
-TODO(Bhavanish): insert `figures/placement.png` and a one-line finding caption.
+![Placement](figures/placement.png)
+ Kernel c, mean of two runs per model (whiskers min..max run, too small to see: < 0.2 µs). The 41 KB int8 models are larger than the 32 KB data cache, so cold ≈ warm everywhere and flash/PSRAM are slower than SRAM even warm; the 163 KB float model makes this 2.9× worse from flash. SRAM is always fastest, PSRAM always beats flash.
 
 ### Figure 4: Verdict (Anushka)
 TODO(Anushka): insert `figures/verdict.png` and a one-line finding caption.
@@ -35,10 +36,66 @@ TODO: add confusion matrices for ptq2 and qat2 (cell B in `kanishk/kanishk_cells
 ## 2. Tables from tasks 6 to 9 (build from `results_*.json`, never by hand)
 
 ### Task 6: board vs our Python (Bhavanish)
-TODO(Bhavanish): per model, how many of 120 answers match `int_forward` with kernel `c`, and the largest score difference.
+| model | laptop acc | kernel | board acc | same answer as laptop | largest score difference |
+|---|---|---|---|---|---|
+| float | 0.900 | c | 0.900 | 120/120 | 0.00002 |
+| ptq8 | 0.900 | c | 0.900 | 120/120 | 0.00000 |
+| ptq8 | 0.900 | ansi | 0.900 | 120/120 |  |
+| ptq8 | 0.900 | simd | 0.900 | 120/120 |  |
+| ptq2 | 0.383 | c | 0.383 | 120/120 | 0.00000 |
+| ptq2 | 0.383 | ansi | 0.350 | 105/120 |  |
+| ptq2 | 0.383 | simd | 0.350 | 105/120 |  |
+| qat2 | 0.775 | c | 0.775 | 120/120 | 0.00000 |
+| qat2 | 0.775 | ansi | 0.800 | 110/120 |  |
+| qat2 | 0.775 | simd | 0.800 | 110/120 |  |
+
+Scores in `results_*.json` are rounded to 5 decimals, so a difference up to 0.00001 means 'identical'.
 
 ### Task 7: placement, warm and cold, two runs per model (Bhavanish)
-TODO(Bhavanish): table with min, max and run-to-run difference.
+#### Memory on the board (from INFO, latest run)
+
+| model | weights + biases (bytes) | SRAM free | largest SRAM block | PSRAM free | placements that failed |
+|---|---|---|---|---|---|
+| float | 162,968 | 328,184 | 270,324 | 8,115,756 | none |
+| ptq8 | 41,048 | 334,280 | 278,516 | 8,115,756 | none |
+| ptq2 | 41,048 | 334,280 | 278,516 | 8,115,756 | none |
+| qat2 | 41,048 | 334,280 | 278,516 | 8,115,756 | none |
+
+#### Time per inference, kernel c (microseconds)
+
+Each cell: average over the runs, then [min .. max of the run averages] and the spread (max - min) / mean. Warm = 200 inferences, cold = 100 with the cache emptied before each.
+
+| model | place | warm avg | warm runs | warm spread | cold avg | cold runs | cold spread | cold / warm | runs |
+|---|---|---|---|---|---|---|---|---|---|
+| float | flash | 6465.3 | 6465.3 .. 6465.3 | 0.0% | 6465.1 | 6465.1 .. 6465.1 | 0.0% | 1.00x | 2 |
+| float | sram | 2241.7 | 2241.7 .. 2241.7 | 0.0% | 2243.7 | 2243.7 .. 2243.7 | 0.0% | 1.00x | 2 |
+| float | psram | 3971.0 | 3970.9 .. 3971.0 | 0.0% | 3971.5 | 3971.5 .. 3971.5 | 0.0% | 1.00x | 2 |
+| ptq8 | flash | 3889.2 | 3889.2 .. 3889.2 | 0.0% | 3893.2 | 3893.1 .. 3893.3 | 0.0% | 1.00x | 2 |
+| ptq8 | sram | 3268.2 | 3268.2 .. 3268.2 | 0.0% | 3271.0 | 3271.0 .. 3271.1 | 0.0% | 1.00x | 2 |
+| ptq8 | psram | 3712.6 | 3712.6 .. 3712.6 | 0.0% | 3713.7 | 3713.7 .. 3713.7 | 0.0% | 1.00x | 2 |
+| ptq2 | flash | 3888.0 | 3887.9 .. 3888.0 | 0.0% | 3892.1 | 3892.0 .. 3892.1 | 0.0% | 1.00x | 2 |
+| ptq2 | sram | 3266.9 | 3266.9 .. 3267.0 | 0.0% | 3269.9 | 3269.9 .. 3269.9 | 0.0% | 1.00x | 2 |
+| ptq2 | psram | 3711.4 | 3711.4 .. 3711.4 | 0.0% | 3712.5 | 3712.4 .. 3712.5 | 0.0% | 1.00x | 2 |
+| qat2 | flash | 3888.1 | 3888.1 .. 3888.2 | 0.0% | 3892.0 | 3892.0 .. 3892.1 | 0.0% | 1.00x | 2 |
+| qat2 | sram | 3267.0 | 3267.0 .. 3267.1 | 0.0% | 3270.2 | 3270.2 .. 3270.2 | 0.0% | 1.00x | 2 |
+| qat2 | psram | 3711.5 | 3711.5 .. 3711.6 | 0.0% | 3712.5 | 3712.5 .. 3712.6 | 0.0% | 1.00x | 2 |
+
+#### Jitter inside one run (latest run, kernel c): min and max single inference (us)
+
+| model | place | warm min | warm max | cold min | cold max |
+|---|---|---|---|---|---|
+| float | flash | 6462 | 6468 | 6462 | 6469 |
+| float | sram | 2240 | 2245 | 2242 | 2248 |
+| float | psram | 3967 | 3972 | 3967 | 3973 |
+| ptq8 | flash | 3885 | 3891 | 3889 | 3895 |
+| ptq8 | sram | 3266 | 3272 | 3269 | 3275 |
+| ptq8 | psram | 3709 | 3715 | 3710 | 3716 |
+| ptq2 | flash | 3883 | 3890 | 3888 | 3893 |
+| ptq2 | sram | 3265 | 3271 | 3268 | 3274 |
+| ptq2 | psram | 3707 | 3714 | 3709 | 3715 |
+| qat2 | flash | 3883 | 3890 | 3887 | 3893 |
+| qat2 | sram | 3265 | 3271 | 3268 | 3274 |
+| qat2 | psram | 3708 | 3714 | 3709 | 3715 |
 
 ### Task 8: kernels c, ansi, simd (Kanishk)
 TODO(Kanishk): paste output of cell C (`kanishk/kanishk_cells.py`) once the four results files are in the repo.
@@ -69,7 +126,22 @@ Source: `team5_predictions.md`. The Task 4 predictions were written after the sw
 | 2 (QAT) | 0.550 | 0.775 | Underestimated: QAT let the useful weights settle on values that survive at ±1 × scale. |
 
 ### Task 7 (Bhavanish)
-TODO(Bhavanish): predictions were written before the board runs.
+Source: `bhavanish/TASK7_PREDICTIONS.md` (written before any board result) and `bhavanish/tables_task6_7.md`. ESP32-S3 data cache in our build: 32 KB, 8-way, 32-byte line size (`~/.arduino15/packages/esp32/tools/esp32s3-libs/3.3.12/sdkconfig`, esp32 core 3.3.12).
+
+| quantity | prediction | reason | measured | right? why not? |
+|---|---|---|---|---|
+| int8 models fit in SRAM | yes | 41 KB is far below the ~300 KB of free internal heap we expect | yes (41,048 B vs 278,516 B largest block; `sram_free` 334,280 B) | Right. |
+| float model fits in SRAM | probably yes, but it depends on the largest free block | 163 KB needs one block that big; the free heap is split up | yes (162,968 B vs 270,324 B largest block; `sram_free` 328,184 B) | Right — ~107 KB to spare. |
+| int8, warm: flash vs sram vs psram | all within a few % | 41 KB fits in a 64 KB cache, so after the first run every weight is a cache hit wherever it lives | flash 3889.2 µs, psram 3712.6 µs, sram 3268.2 µs (ptq8; flash 19% slower) | Wrong — our core's data cache is 32 KB (1,024 lines), smaller than 41,048 B (1,283 lines), so warm runs miss the cache. |
+| int8, cold, sram | about the same as warm sram | SRAM is not behind the cache, so emptying the cache changes nothing for the weights | ptq8 3271.0 vs 3268.2 µs; ptq2 3269.9 vs 3266.9 µs; qat2 3270.2 vs 3267.0 µs (1.00x) | Right — SRAM is not behind the cache. |
+| int8, cold, flash and psram | clearly slower than warm, maybe 1.5x to 3x | every weight cache line must be fetched again over the external bus | ptq8: flash 3893.2 vs 3889.2 µs, psram 3713.7 vs 3712.6 µs (1.00x; +0.1%) | Wrong — because 41 KB > 32 KB cache, warm already missed every line, so evicting adds only 1–4 µs. |
+| cold psram vs cold flash | psram faster | on the N16R8 the PSRAM is octal (8 data lines), the flash is quad (4 lines) | ptq8 3713.7 vs 3893.2 µs; float 3971.5 vs 6465.1 µs | Right — octal PSRAM refills faster than quad flash. |
+| float, warm, flash/psram vs sram | flash and psram slower even warm | 163 KB is bigger than the cache, so even warm runs keep missing | flash 6465.3 µs (2.88x), psram 3971.0 µs (1.77x) vs sram 2241.7 µs | Right — 162,968 B is ~5× the 32 KB cache. |
+| float vs int8, any place | float several times slower | 4x the bytes, float maths instead of int8 | flash 6465.3 vs 3889.2 µs (1.66x); psram 3971.0 vs 3712.6 µs (1.07x); sram 2241.7 vs 3268.2 µs (0.69x) | Wrong in SRAM — the S3 has a hardware float32 FPU, while kernel `c` int8 sign-extends byte by byte; int8 only wins with SIMD (638.6 µs in SRAM). |
+| ptq2 vs ptq8 time | the same | same bytes, same loop: the value of a weight does not change the work | flash warm 3888.0 vs 3889.2 µs; sram warm 3266.9 vs 3268.2 µs; psram warm 3711.4 vs 3712.6 µs | Right — 2-bit weights are stored 1 per byte (same 41,048 B and loop). |
+| run-to-run spread, warm | below 2% | same code, same data, nothing else running | 0.0% across all models and places (<= 0.09 µs diff) | Right — deterministic single-task execution. |
+| run-to-run spread, cold | larger than warm | depends on bus timing and what the eviction left in the cache | 0.0% across all models and places (max diff 0.21 µs, ptq8 flash cold) | Overestimated — cold runs were just as steady as warm (< 0.01%). |
+| inside one run: max much higher than min | yes, a few outliers | interrupts (USB, the RTOS tick) land inside some inferences | span 5–7 µs (0.15–0.22%), e.g. qat2 flash warm 3883..3890 µs, float sram warm 2240..2245 µs | Smaller than expected — only ~0.2% jitter because nothing else runs on the core. |
 
 ### Task 8 (Kanishk)
 Predictions are in `report/TASK8_PREDICTIONS.md` (committed before any board result existed; the git commit time is the proof).
@@ -131,10 +203,70 @@ This is called the straight-through estimator. We need it because rounding is li
 At 8, 6 and 4 bits, QAT scored 92.5%, a bit above the float model's 90%. This is not because rounding helps: when we trained the float model for the same 15 extra epochs without rounding, it also got 92.5%. So at 2 bits the fair comparison is 77.5% against about 92.5%.
 
 ### Q6 (Bhavanish)
-TODO
+**With kernel `c`, does the board give exactly the same answers as our `int_forward`? Why is that possible?**
+
+**Measured.** Yes. With kernel `c` the board agreed with our Python on **120/120** windows for float, ptq8, ptq2 and qat2. The largest difference between a board score and a laptop score was **0.00000** for ptq8, ptq2 and qat2 (identical to all 5 saved decimals) and **0.00002** for float. Board accuracy equals laptop accuracy: float 0.900, ptq8 0.900, ptq2 0.383, qat2 0.775.
+
+**Why integers can match exactly.** Nearly all the work is int8 × int8 products added into an int32 accumulator. Integer addition is exact, and the order does not matter: (a + b) + c equals a + (b + c), and 600 products of at most 127 × 127 stay near 10 million, far inside int32. So the ESP32's one-by-one loop and NumPy's matrix product reach the same integer.
+
+Only three steps use floats, and each is one float32 operation written the same way on both sides: quantising the input (`floor(x / in_scale + 0.5)`), the requantise between layers (`floor(acc * M + 0.5)`, with M stored as the same float32 by `export_model.py` and by our notebook), and the final `acc * out_scale`. IEEE-754 float32 gives the same result for the same single operation on any machine, so both round to the same integers, and the final scores match to every digit we saved.
+
+**Why float models usually do not match to the last bit.** A float sum of 600 terms is rounded after every addition, and float addition is not associative, so the result depends on the order. NumPy's BLAS adds in blocks with vector instructions; the board adds one term at a time. Our float model shows exactly this: scores differ in the 5th decimal (0.00002), but not enough to change any of the 120 answers.
+
+**Contrast with ESP-NN (from the same runs).** For ptq8, `ansi` and `simd` also agree with `c` on 120/120. For ptq2 they agree on only **105/120** and accuracy drops from 0.383 to 0.350. ESP-NN requantises with an integer multiplier and a shift instead of our one float multiply, so a value can land one step away; a 2-bit model has tiny score margins, so that one step flips 15 answers. (Kanishk explains this in Q10.) For qat2, `ansi` and `simd` agree with `c` on **110/120** windows (0.800 vs `c`'s 0.775), compared with ptq2's 105/120 and ptq8's 120/120.
 
 ### Q7, Q8 (Bhavanish)
-TODO
+**Q7. Why do the warm times hardly depend on where the weights are, while the cold times do?**
+
+**Measured, kernel c, mean of 2 runs (µs per inference):**
+
+| model | bytes | flash warm | flash cold | SRAM warm | SRAM cold | PSRAM warm | PSRAM cold |
+|---|---|---|---|---|---|---|---|
+| ptq8 | 41,048 | 3889.2 | 3893.2 | 3268.2 | 3271.0 | 3712.6 | 3713.7 |
+| ptq2 | 41,048 | 3888.0 | 3892.1 | 3266.9 | 3269.9 | 3711.4 | 3712.5 |
+| qat2 | 41,048 | 3888.1 | 3892.0 | 3267.0 | 3270.2 | 3711.5 | 3712.5 |
+| float | 162,968 | 6465.3 | 6465.1 | 2241.7 | 2243.7 | 3971.0 | 3971.5 |
+
+**What we found is not what the question expects, and the reason is our cache size.**
+
+- The data cache of our build is **32 KB, 8-way set-associative, with 32-byte lines**: 1,024 lines in total. Source: the esp32 Arduino core 3.3.12 build configuration, `~/.arduino15/packages/esp32/tools/esp32s3-libs/3.3.12/sdkconfig` (`CONFIG_ESP32S3_DATA_CACHE_32KB=y`, `CONFIG_ESP32S3_DATA_CACHE_8WAYS=y`, `CONFIG_ESP32S3_DATA_CACHE_LINE_32B=y`). The chip could run a 64 KB data cache; the Arduino core chooses 32 KB and gives the other 32 KB to the heap. Flash and PSRAM are read through this cache; internal SRAM is read directly.
+- Our int8 model is **41,048 bytes = 1,283 cache lines**, which is *more* than the 1,024 lines the cache holds. One inference walks through all the weights in order, so by the time it comes back to the first weights (next inference) they have already been pushed out by the later ones. **Every inference misses the cache, even a "warm" one.** So:
+  - cold ≈ warm everywhere: emptying the cache first adds only 3 to 5 µs (about 0.1%), because there was almost nothing useful left in it anyway;
+  - warm flash (3889 µs) and warm PSRAM (3713 µs) are **slower than warm SRAM (3268 µs)**: about 621 µs and 444 µs per inference are spent fetching weights over the external bus.
+- With a 64 KB cache the 41 KB model would fit, warm flash would equal warm SRAM, and only cold runs would pay. That is the behaviour the question describes; it holds for models smaller than the cache. (Rebuilding the core with `CONFIG_ESP32S3_DATA_CACHE_64KB` would be the experiment that proves it; we did not do it.)
+- The float model (162,968 bytes, about 5× the 32 KB cache) shows the effect at full size: warm and cold are identical (6465.3 vs 6465.1 µs from flash), and flash is **2.9× slower** than SRAM.
+- **PSRAM is faster than flash** in every case (float: 3971 vs 6465 µs). On the N16R8 board the PSRAM is octal (8 data lines) and the flash is quad (4 lines), so a cache line refills faster.
+- SRAM: cold equals warm (3271 vs 3268 µs) because SRAM is not behind the cache at all.
+
+**Run-to-run spread.** Run 1 and run 2 (board reset in between) differed by **at most 0.2 µs** in any average (under 0.01%). Inside one run, single inferences ranged over about **7 µs** (e.g. qat2 flash warm: min 3883, max 3890), about 0.2%. So any difference above about 1% is a real effect, and everything in the table above is well beyond the noise. The timing is this steady because nothing else runs on the chip: no Wi-Fi, one task, and USB only between runs.
+
+**Prediction vs measured** (`bhavanish/TASK7_PREDICTIONS.md`, committed before our own runs): we predicted warm times to be within a few % across places and cold runs to be 1.5 to 3× slower in flash and PSRAM. **Both were wrong for the int8 models**, because we assumed 41 KB fits in the cache. We were right that PSRAM beats flash when cold, that SRAM is unaffected by emptying the cache, that ptq2 takes the same time as ptq8, and that the float model is slower from flash and PSRAM even when warm.
+
+**Bonus finding (for Q9 / Q13).** Float in SRAM (2242 µs) is *faster* than int8 with our plain loop in SRAM (3268 µs). The S3 has a hardware floating-point unit with a fused multiply-add, while the int8 loop has to load each byte, sign-extend it, multiply and add. Int8 only wins with ESP-NN's vector instructions: `simd` in SRAM takes **639 µs** (3.5× faster than float in SRAM). And `simd` from flash takes 2087 µs: fast maths is wasted if the weights have to come over the external bus. (Likely explanation; it could be confirmed from the compiled assembly.)
+
+**Q8. Which models fit in SRAM, and how much SRAM was free? Where would a 2 MB model live?**
+
+**Measured (INFO).**
+
+| model on board | sram_free (bytes) | sram_largest (bytes) | weights + biases needed | fits in SRAM? |
+|---|---|---|---|---|
+| ptq8 / ptq2 | 334,280 | 278,516 | 41,048 | yes |
+| float | 328,184 | 270,324 | 162,968 | yes |
+| qat2 | 334,280 | 278,516 | 41,048 | yes |
+
+PSRAM: 8,388,608 bytes, 8,115,756 free; largest block 7,995,380. No `PLACE` failed in any run.
+
+- What decides it is the **largest free block**, not the total: the copy needs one piece of memory in a row (plus up to 16 bytes of alignment padding per array). Float needs 162,968 bytes and the largest block was 270,324, so it fits with about 107 KB to spare.
+- `sram_free` is lower with the float model (328,184 vs 334,280: 6,096 bytes less) because its two activation buffers are float32 (8,192 bytes) instead of int8 (2,048 bytes). And our RX-buffer fix took 3,976 bytes (338,256 with the original sketch and the demo model, 334,280 after).
+
+**A 2 MB model.** The S3 has 512 KB of internal SRAM in total and only about 270 KB in one free block on our board, so 2 MB can never be placed in SRAM. It would have to live in **flash** (16 MB, already there after upload, no copy needed) or **PSRAM** (8 MB, copied at boot).
+
+Cost, estimated from our own float measurements: the extra time over SRAM was 4,224 µs for 162,968 bytes from flash (about **39 MB/s**) and 1,729 µs from PSRAM (about **94 MB/s**). 2 MB is about 64× a 32 KB cache, so every inference would stream all of it:
+
+- from flash: 2,097,152 B / 39 MB/s ≈ **54 ms** per inference, just for moving the weights;
+- from PSRAM: 2,097,152 B / 94 MB/s ≈ **22 ms** per inference.
+
+That is a bandwidth limit, not a compute limit, and it would cost energy (external reads draw more power than SRAM). A gesture model only needs one answer per 2 s window, so 22 to 54 ms would still work for a doorbell, but it would be 10 to 25× slower than our float model in SRAM (2.2 ms), and 35 to 85× slower than ptq8 with simd in SRAM (0.64 ms). Ways out: pack the weights (2-bit, 4 per byte: 2 MB of int8 becomes 512 KB), keep the most-used layer in SRAM, or use a smaller model.
 
 ### Q9, Q10, Q11 (Kanishk)
 TODO(Kanishk): after the board results. Skeleton answers are in `kanishk/kanishk_task8_notes.md`.
