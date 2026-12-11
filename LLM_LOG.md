@@ -27,3 +27,12 @@
 | Task 4 (PTQ) | Run the PTQ sweep at 8/6/4/3/2 bits | Ran it before I had written my prediction | The README asks to predict first, so my Task 4 prediction is reasoning after the fact (REPORT section 3 says this too). I wrote my QAT prediction (0.550) before QAT was run. |
 | Task 4 (Q4) | Why does PTQ collapse at 2 bits? | Said the first layer barely responds because 99% of its weights become 0 | Wrong. Anushka's layer-by-layer test showed that with only layer 0 at 2 bits the model still gets about 90/120. The collapse comes from all three layers together. I fixed Q4. |
 | Task 4 (Q4) | Why can small weights be zeroed without losing accuracy? | Said the large weights "dominate the sum" | This was a claim, not a proof. We tested it by zeroing only those weights: 108/120 at 4 bits, 104/120 at 3 bits, so the claim held. |
+
+# Kanishk's entries (Tasks 1, 2, 8, report)
+
+| date | tool | what I asked | what it said / gave | where it was wrong or I had to check |
+|---|---|---|---|---|
+| 3 Dec | Claude | Which gestures will the float model confuse? | Guessed knock and shake would be confused with each other | **Wrong.** My real confusion matrix shows shake -> circle (4) and knock -> idle (4). I used the matrix, not the guess. |
+| 3 Dec | Claude | Check my notebook after Restart and Run All | Said the saved source of the TODO cells still raised NotImplementedError although the outputs showed results, so the file could not be the one that ran, and told me to look for a working Colab copy | Right that the file was inconsistent, but the advice to hunt for my own working copy was a detour: Arya's repo already had TODO 1 to 3 done and Anushka owns TODO 4. I switched to the repo. |
+| 12 Dec | Claude | Check that my Task 2 numbers still hold after the team re-ran the notebook and changed the models | Recomputed the confusion matrix from the current `model_float.npz` and the git history: identical (108/120, same matrix); the board's float answers equal the laptop's | Nothing wrong. This check was needed because my Task 2 numbers came from the 3 Dec model. |
+| 12 Dec | Claude | Look up the S3 vector and FPU facts for Q9 | Found the Espressif datasheet: 128-bit data bus, dedicated SIMD instructions, single-precision FPU | The datasheet does not give the vector register layout, so the report says "128 bits is 16 int8 values in principle" and says we did not read the TRM. |
