@@ -24,6 +24,6 @@
 | Task | What I asked | What it said | Where it was wrong or needed checking |
 |---|---|---|---|
 | Task 3 (TODO 1–3) | Help me implement the quantiser, calibration and integer forward pass | Gave an implementation and unit tests | I went through each line, wrote the explanations in my own words, and checked it: 28/28 tests pass, int8 matches float on 120/120 windows, and later the board matched it 120/120 with kernel c. |
-| Task 4 (PTQ) |  I wrote my QAT prediction (0.550) before QAT was run. |
+| Task 4 (PTQ) | Run the PTQ sweep at 8/6/4/3/2 bits | Ran it before I had written my prediction | The README asks to predict first, so my Task 4 prediction is reasoning after the fact (REPORT section 3 says this too). I wrote my QAT prediction (0.550) before QAT was run. |
 | Task 4 (Q4) | Why does PTQ collapse at 2 bits? | Said the first layer barely responds because 99% of its weights become 0 | Wrong. Anushka's layer-by-layer test showed that with only layer 0 at 2 bits the model still gets about 90/120. The collapse comes from all three layers together. I fixed Q4. |
 | Task 4 (Q4) | Why can small weights be zeroed without losing accuracy? | Said the large weights "dominate the sum" | This was a claim, not a proof. We tested it by zeroing only those weights: 108/120 at 4 bits, 104/120 at 3 bits, so the claim held. |
